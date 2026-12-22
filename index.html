@@ -1,1 +1,944 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>İngilizce 3D Kartlar — 1. Hafta (To Be)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    /* Temel tipografi ve dokunmatik iyileştirmeleri */
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
 
+    /* 3D kart çevirme kurgusu */
+    .perspective-1200 {
+      perspective: 1200px;
+    }
+
+    .card-3d {
+      transform-style: preserve-3d;
+      transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+      position: relative;
+      width: 100%;
+      min-height: 340px;
+      cursor: pointer;
+    }
+
+    .card-3d.is-flipped {
+      transform: rotateY(180deg);
+    }
+
+    .card-face {
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    .card-back {
+      transform: rotateY(180deg);
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen selection:bg-indigo-500/30 selection:text-indigo-200">
+  <div id="app" class="max-w-3xl mx-auto px-4 pt-6 pb-36 sm:pt-8 sm:pb-24 space-y-6">
+    <!-- Üst Başlık ve Tarih Seçici -->
+    <header class="bg-slate-900/90 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div class="space-y-1">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-indigo-300 text-xs font-semibold">
+            <span>1. Hafta Gramer</span>
+            <span>•</span>
+            <span>To Be (am / is / are)</span>
+          </div>
+          <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-white">
+            İngilizce 3D Kartlar
+          </h1>
+          <p class="text-sm text-slate-400">
+            Karta dokunarak çevir, Anki mantığıyla puanla. (Türkçe okunuş içermez.)
+          </p>
+        </div>
+
+        <div class="flex flex-col gap-1.5 sm:items-end">
+          <label for="studyDate" class="text-xs font-medium text-slate-400">
+            Çalışma Tarihi
+          </label>
+          <input
+            id="studyDate"
+            type="date"
+            value="2026-12-22"
+            class="bg-slate-950 border border-slate-700 focus:border-indigo-400 focus:outline-none rounded-2xl px-4 py-2.5 text-sm font-medium text-white w-full sm:w-auto"
+          />
+        </div>
+      </div>
+
+      <!-- Kısa Gramer Özeti -->
+      <div class="mt-4 pt-4 border-t border-slate-800/80 grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs text-slate-300">
+        <div class="bg-slate-950/70 border border-slate-800/80 rounded-2xl px-3.5 py-2.5">
+          <span class="font-semibold text-indigo-300">Olumlu:</span> I am / He-She-It is / We-You-They are
+        </div>
+        <div class="bg-slate-950/70 border border-slate-800/80 rounded-2xl px-3.5 py-2.5">
+          <span class="font-semibold text-indigo-300">Olumsuz:</span> am not / isn't / aren't
+        </div>
+        <div class="bg-slate-950/70 border border-slate-800/80 rounded-2xl px-3.5 py-2.5">
+          <span class="font-semibold text-indigo-300">Soru:</span> Am / Is / Are başa gelir
+        </div>
+      </div>
+    </header>
+
+    <!-- Tekrar Kuyruğu & Durum Çubuğu -->
+    <section class="bg-slate-900/75 border border-slate-800 rounded-3xl p-4 sm:p-5 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="text-sm font-semibold text-white">Bugünkü Tekrar Kuyruğu</span>
+          <span id="dueCountBadge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-400/30">
+            4 kart tekrar bekliyor
+          </span>
+        </div>
+        <button
+          id="resetProgressBtn"
+          type="button"
+          class="text-xs font-medium text-slate-400 hover:text-rose-300 px-3 py-1.5 rounded-xl border border-slate-800 hover:border-rose-500/40 transition"
+        >
+          İlerlemeyi Sıfırla
+        </button>
+      </div>
+      <div id="queueChips" class="flex flex-wrap gap-2"></div>
+    </section>
+
+    <!-- 3D Kart Sahnesi -->
+    <section class="space-y-4">
+      <div class="flex items-center justify-between text-xs text-slate-400 px-1">
+        <span id="cardPositionText">Kart 1 / 4</span>
+        <span id="cardDueInfoText">Bugün puanlanmayı bekliyor</span>
+      </div>
+
+      <div class="perspective-1200">
+        <div id="flashcard3d" class="card-3d" role="button" tabindex="0" aria-label="Kartı çevirmek için dokunun">
+          <!-- Ön Yüz -->
+          <div class="card-face bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950/70 border border-slate-700/80 rounded-3xl p-6 sm:p-8 flex flex-col justify-between shadow-2xl">
+            <div class="flex items-center justify-between gap-2">
+              <span id="frontPosBadge" class="px-3 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-200 border border-slate-700">
+                İsim
+              </span>
+              <span id="frontLevelBadge" class="px-3 py-1 rounded-full text-xs font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
+                A1
+              </span>
+            </div>
+
+            <div class="text-center space-y-3 my-auto py-6">
+              <p class="text-xs uppercase tracking-widest text-slate-400">İngilizce Kelime</p>
+              <h2 id="frontWord" class="text-4xl sm:text-6xl font-extrabold tracking-tight text-white">
+                Apple
+              </h2>
+              <p id="frontScheduleNote" class="text-xs text-slate-400">
+                Bugün tekrar zamanı geldi
+              </p>
+            </div>
+
+            <div class="text-center text-xs text-indigo-300/90 font-medium">
+              Çevirmek için karta dokun
+            </div>
+          </div>
+
+          <!-- Arka Yüz -->
+          <div class="card-face card-back bg-gradient-to-br from-indigo-950/90 via-slate-900 to-slate-950 border border-indigo-400/40 rounded-3xl p-6 sm:p-8 flex flex-col justify-between shadow-2xl overflow-y-auto">
+            <div class="flex items-center justify-between gap-2">
+              <span id="backWordLabel" class="text-sm font-bold text-indigo-300">Apple (İsim - A1)</span>
+              <span class="text-xs text-slate-400">Arka Yüz • Dokunarak Dön</span>
+            </div>
+
+            <div class="space-y-3 my-auto py-2">
+              <div class="flex items-center gap-4">
+                <div id="backVisualBox" class="w-20 h-20 sm:w-24 sm:h-24 shrink-0 rounded-2xl overflow-hidden border border-indigo-400/30 bg-slate-950/80 flex items-center justify-center shadow-inner">
+                  <!-- Dinamik görsel sahne buraya yerleşir -->
+                </div>
+                <div>
+                  <p class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Türkçe Anlamı</p>
+                  <p id="backMeaning" class="text-2xl sm:text-3xl font-bold text-white mt-0.5">Elma</p>
+                  <p id="backScene" class="text-xs text-amber-200/90 leading-snug mt-1.5">Dalından yeni koparılmış, parlak kırmızı bir elmayı kütürdeterek ısırıyorsun.</p>
+                </div>
+              </div>
+
+              <div class="bg-slate-950/75 border border-slate-800 rounded-2xl p-3.5">
+                <p class="text-[11px] uppercase tracking-wider text-indigo-300 font-semibold mb-1">
+                  Örnek Cümle (am / is / are)
+                </p>
+                <p id="backExample" class="text-base sm:text-lg font-medium text-slate-100">The apple is very sweet.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- Kart Gezinme & Ustalaştım -->
+      <div class="flex flex-wrap items-center justify-between gap-2.5 pt-1">
+        <button
+          id="prevCardBtn"
+          type="button"
+          class="flex-1 sm:flex-none px-5 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-sm font-semibold text-slate-200 transition"
+        >
+          ← Önceki
+        </button>
+        <button
+          id="flipBtn"
+          type="button"
+          class="flex-1 sm:flex-none px-5 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold text-white transition"
+        >
+          Kartı Çevir
+        </button>
+        <button
+          id="nextCardBtn"
+          type="button"
+          class="flex-1 sm:flex-none px-5 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-sm font-semibold text-slate-200 transition"
+        >
+          Sonraki →
+        </button>
+        <button
+          id="masterBtn"
+          type="button"
+          class="w-full sm:w-auto px-4 py-3 rounded-2xl bg-purple-500/15 hover:bg-purple-500/25 border border-purple-400/40 text-sm font-semibold text-purple-200 transition"
+        >
+          ★ Ustalaştım (Ayır)
+        </button>
+      </div>
+
+      <!-- Anki Gün Bazlı Puanlama Butonları -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <button
+          type="button"
+          data-rating="again"
+          class="rating-btn px-4 py-3 rounded-2xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/35 text-rose-200 text-sm font-semibold transition"
+        >
+          <div>Tekrar</div>
+          <div class="text-[11px] font-normal opacity-80">Bugün</div>
+        </button>
+        <button
+          type="button"
+          data-rating="hard"
+          class="rating-btn px-4 py-3 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-200 text-sm font-semibold transition"
+        >
+          <div>Zor</div>
+          <div id="hardIntervalLabel" class="text-[11px] font-normal opacity-80">+1 gün</div>
+        </button>
+        <button
+          type="button"
+          data-rating="good"
+          class="rating-btn px-4 py-3 rounded-2xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-sky-200 text-sm font-semibold transition"
+        >
+          <div>Orta</div>
+          <div id="goodIntervalLabel" class="text-[11px] font-normal opacity-80">+2 gün</div>
+        </button>
+        <button
+          type="button"
+          data-rating="easy"
+          class="rating-btn px-4 py-3 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-200 text-sm font-semibold transition"
+        >
+          <div>Kolay</div>
+          <div id="easyIntervalLabel" class="text-[11px] font-normal opacity-80">+4 gün</div>
+        </button>
+      </div>
+
+      <!-- Örnek Cümle Kurma ve Gemini API Kontrol Kutusu -->
+      <div class="bg-slate-900/85 border border-slate-800 rounded-3xl p-4 sm:p-5 space-y-3 shadow-lg">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-semibold text-white">Kendi Örnek Cümleni Kur (Gemini API Kontrolü)</h3>
+          <div class="flex items-center gap-3 text-xs text-slate-400">
+            <span>Hedef: <strong id="sentenceTargetWord" class="text-indigo-300">Apple</strong></span>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2.5">
+          <input
+            id="userSentenceInput"
+            type="text"
+            placeholder="Örn: The apple isn't green, it's red."
+            class="flex-1 bg-slate-950 border border-slate-700 focus:border-indigo-400 focus:outline-none rounded-2xl px-4 py-3 text-sm text-white placeholder:text-slate-500"
+          />
+          <button
+            id="checkSentenceBtn"
+            type="button"
+            class="px-5 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-sm font-semibold text-white transition shrink-0"
+          >
+            Kontrol Et
+          </button>
+        </div>
+
+        <div id="sentenceFeedback" class="hidden rounded-2xl bg-slate-950/80 border border-slate-800 p-3.5 space-y-2 text-sm"></div>
+      </div>
+
+      <!-- Geri Bildirim Mesaj Kutusu -->
+      <div id="statusToast" class="hidden rounded-2xl px-4 py-3 text-sm font-medium border"></div>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'english_3d_cards_week1_v2';
+      const DEFAULT_DATE = '2026-12-22';
+
+      // İsteğe bağlı sabit fallback anahtar (önerilen: arayüzdeki kutudan kaydetmek)
+      const GEMINI_API_KEY = '';
+      const GEMINI_STORAGE_KEY = 'gemini_sentence_checker_key_v1';
+
+      const GEMINI_SYSTEM_INSTRUCTION = [
+        'Sen bir İngilizce öğretmenisin. Kullanıcının verdiği hedef kelime ve İngilizce cümleyi değerlendir.',
+        '1. Hedef kelimenin cümlede geçip geçmediğini ve anlam/tür (isim, fiil, sıfat, zarf, edat vb.) olarak doğru kullanılıp kullanılmadığını kontrol et.',
+        '2. Cümlenin İngilizce dilbilgisi (gramer, zaman uyumu, yazım, noktalama) kurallarına uygun olup olmadığını denetle.',
+        '3. Yanıtı mutlaka şu JSON formatında döndür: {"is_correct": true/false, "wrong_parts": ["hatalı kelime veya öbek"], "corrected_sentence": "cümlenin en doğal ve doğru hali", "explanation_tr": "hata varsa nedenini açıklayan kısa, öğretici Türkçe not"}'
+      ].join('\n');
+
+      // 1. Hafta kelime destesi (To Be: am/is/are)
+      const DECK = [
+        {
+          id: 'apple',
+          word: 'Apple',
+          pos: 'İsim',
+          level: 'A1',
+          meaning: 'Elma',
+          example: 'The apple is very sweet.',
+          scene: 'Dalından yeni koparılmış, parlak kırmızı bir elmayı kütürdeterek ısırıyorsun.',
+          svg: `<svg viewBox="0 0 120 120" class="w-full h-full"><rect width="120" height="120" fill="#1e1b4b"/><path d="M60 32 C62 18 72 14 78 16 C75 26 68 30 60 32Z" fill="#22c55e"/><path d="M60 34 C44 26 24 40 24 64 C24 88 42 104 54 102 C58 101 60 98 60 98 C60 98 62 101 66 102 C78 104 96 88 96 64 C96 40 76 26 60 34Z" fill="#ef4444"/><ellipse cx="44" cy="54" rx="7" ry="13" transform="rotate(-18 44 54)" fill="#fca5a5" opacity="0.55"/></svg>`
+        },
+        {
+          id: 'empty',
+          word: 'Empty',
+          pos: 'Sıfat',
+          level: 'A2',
+          meaning: 'Boş',
+          example: 'The big box is empty.',
+          scene: 'Hediye sandığının kapağını açıyorsun ve içinde sadece karton dibi görüyorsun.',
+          svg: `<svg viewBox="0 0 120 120" class="w-full h-full"><rect width="120" height="120" fill="#0f172a"/><polygon points="24,48 60,30 96,48 60,66" fill="#334155"/><polygon points="24,48 60,66 60,96 24,78" fill="#d97706"/><polygon points="96,48 60,66 60,96 96,78" fill="#b45309"/><polygon points="24,48 60,30 48,18 12,36" fill="#f59e0b"/><polygon points="96,48 60,30 72,18 108,36" fill="#fbbf24"/></svg>`
+        },
+        {
+          id: 'nervous',
+          word: 'Nervous',
+          pos: 'Sıfat',
+          level: 'A2',
+          meaning: 'Gergin, endişeli',
+          example: 'The student is nervous before the exam.',
+          scene: 'Sınav kapısı önünde elleri titreyen, alnı terlemiş bir aday.',
+          svg: `<svg viewBox="0 0 120 120" class="w-full h-full"><rect width="120" height="120" fill="#1e293b"/><circle cx="60" cy="62" r="34" fill="#fbbf24"/><circle cx="47" cy="54" r="4.5" fill="#0f172a"/><circle cx="73" cy="54" r="4.5" fill="#0f172a"/><path d="M40 44 L52 48 M80 44 L68 48" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round"/><path d="M43 76 Q48 70 53 76 T63 76 T73 76 T78 76" fill="none" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round"/><path d="M84 36 C89 44 89 50 84 52 C79 50 79 44 84 36Z" fill="#38bdf8"/></svg>`
+        },
+        {
+          id: 'unique',
+          word: 'Unique',
+          pos: 'Sıfat',
+          level: 'B2',
+          meaning: 'Eşsiz, benzersiz',
+          example: 'Your talent is unique.',
+          scene: 'Gri kuş sürüsünün ortasında parlak renkli tüyleriyle süzülen tek bir kuş.',
+          svg: `<svg viewBox="0 0 120 120" class="w-full h-full"><rect width="120" height="120" fill="#0c1324"/><circle cx="30" cy="70" r="10" fill="#475569"/><circle cx="90" cy="70" r="10" fill="#475569"/><circle cx="24" cy="46" r="8" fill="#334155"/><circle cx="96" cy="46" r="8" fill="#334155"/><polygon points="60,22 71,48 99,50 77,67 84,94 60,79 36,94 43,67 21,50 49,48" fill="#facc15"/><circle cx="60" cy="60" r="10" fill="#f472b6"/></svg>`
+        }
+      ];
+
+      function addDays(dateStr, days) {
+        const [y, m, d] = dateStr.split('-').map(Number);
+        const dt = new Date(Date.UTC(y, m - 1, d));
+        dt.setUTCDate(dt.getUTCDate() + days);
+        const yy = dt.getUTCFullYear();
+        const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
+        const dd = String(dt.getUTCDate()).padStart(2, '0');
+        return `${yy}-${mm}-${dd}`;
+      }
+
+      function computeIntervals(prog) {
+        const base = prog.intervalDays || 0;
+        const hard = Math.max(1, base === 0 ? 1 : Math.round(base * 1.2));
+        const good = Math.max(2, base === 0 ? 2 : Math.round(base * 2));
+        const easy = Math.max(4, base === 0 ? 4 : Math.round(base * 3));
+        return { again: 0, hard, good, easy };
+      }
+
+      function createDefaultState() {
+        const progress = {};
+        DECK.forEach((card) => {
+          progress[card.id] = {
+            dueDate: DEFAULT_DATE,
+            intervalDays: 0,
+            reps: 0,
+            lastRating: null,
+            mastered: false
+          };
+        });
+        return {
+          selectedDate: DEFAULT_DATE,
+          currentIndex: 0,
+          progress
+        };
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return createDefaultState();
+          const parsed = JSON.parse(raw);
+          const fallback = createDefaultState();
+          if (!parsed || typeof parsed !== 'object') return fallback;
+          const mergedProgress = { ...fallback.progress, ...(parsed.progress || {}) };
+          return {
+            selectedDate: parsed.selectedDate || DEFAULT_DATE,
+            currentIndex:
+              typeof parsed.currentIndex === 'number' &&
+              parsed.currentIndex >= 0 &&
+              parsed.currentIndex < DECK.length
+                ? parsed.currentIndex
+                : 0,
+            progress: mergedProgress
+          };
+        } catch (err) {
+          return createDefaultState();
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          // Depolama erişimi kısıtlıysa sessizce devam et
+        }
+      }
+
+      let state = loadState();
+      let isFlipped = false;
+      let toastTimer = null;
+
+      // DOM elemanları
+      const studyDateInput = document.getElementById('studyDate');
+      const dueCountBadge = document.getElementById('dueCountBadge');
+      const queueChips = document.getElementById('queueChips');
+      const cardPositionText = document.getElementById('cardPositionText');
+      const cardDueInfoText = document.getElementById('cardDueInfoText');
+      const flashcard3d = document.getElementById('flashcard3d');
+      const frontPosBadge = document.getElementById('frontPosBadge');
+      const frontLevelBadge = document.getElementById('frontLevelBadge');
+      const frontWord = document.getElementById('frontWord');
+      const frontScheduleNote = document.getElementById('frontScheduleNote');
+      const backWordLabel = document.getElementById('backWordLabel');
+      const backVisualBox = document.getElementById('backVisualBox');
+      const backMeaning = document.getElementById('backMeaning');
+      const backExample = document.getElementById('backExample');
+      const backScene = document.getElementById('backScene');
+      const hardIntervalLabel = document.getElementById('hardIntervalLabel');
+      const goodIntervalLabel = document.getElementById('goodIntervalLabel');
+      const easyIntervalLabel = document.getElementById('easyIntervalLabel');
+      const statusToast = document.getElementById('statusToast');
+      const ratingButtons = document.querySelectorAll('.rating-btn');
+      const prevCardBtn = document.getElementById('prevCardBtn');
+      const nextCardBtn = document.getElementById('nextCardBtn');
+      const flipBtn = document.getElementById('flipBtn');
+      const masterBtn = document.getElementById('masterBtn');
+      const sentenceTargetWord = document.getElementById('sentenceTargetWord');
+      const userSentenceInput = document.getElementById('userSentenceInput');
+      const checkSentenceBtn = document.getElementById('checkSentenceBtn');
+      const sentenceFeedback = document.getElementById('sentenceFeedback');
+
+      function showToast(message, type = 'info') {
+        statusToast.textContent = message;
+        statusToast.className = 'rounded-2xl px-4 py-3 text-sm font-medium border';
+        if (type === 'success') {
+          statusToast.classList.add('bg-emerald-500/15', 'border-emerald-400/35', 'text-emerald-200');
+        } else {
+          statusToast.classList.add('bg-slate-900', 'border-slate-700', 'text-slate-200');
+        }
+        statusToast.classList.remove('hidden');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          statusToast.classList.add('hidden');
+        }, 3200);
+      }
+
+      function clearSentenceBox() {
+        if (userSentenceInput) userSentenceInput.value = '';
+        if (sentenceFeedback) {
+          sentenceFeedback.innerHTML = '';
+          sentenceFeedback.classList.add('hidden');
+        }
+      }
+
+      function escapeHtml(text) {
+        return String(text ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function highlightWrongParts(sentence, wrongParts = []) {
+        let html = escapeHtml(sentence);
+        const validParts = [...new Set((wrongParts || []).map((p) => String(p).trim()).filter(Boolean))]
+          .sort((a, b) => b.length - a.length);
+
+        for (const part of validParts) {
+          const escapedPart = part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          const regex = new RegExp(`(${escapedPart})`, 'gi');
+          html = html.replace(
+            regex,
+            '<mark class="rounded bg-rose-500/20 px-1 py-0.5 font-semibold text-rose-200 underline decoration-rose-400 decoration-2">$1</mark>'
+          );
+        }
+        return html;
+      }
+
+      function getGeminiApiKey() {
+        try {
+          const saved = localStorage.getItem(GEMINI_STORAGE_KEY);
+          return (GEMINI_API_KEY || saved || '').trim();
+        } catch (err) {
+          return (GEMINI_API_KEY || '').trim();
+        }
+      }
+
+      async function checkSentenceWithGemini(targetWord, targetMeaningTr, sentence) {
+        const apiKey = getGeminiApiKey();
+        if (!apiKey) throw new Error('MISSING_API_KEY');
+
+        const endpoint =
+          'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
+
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey
+          },
+          body: JSON.stringify({
+            systemInstruction: {
+              parts: [{ text: GEMINI_SYSTEM_INSTRUCTION }]
+            },
+            contents: [
+              {
+                role: 'user',
+                parts: [
+                  {
+                    text: `Hedef Kelime: ${targetWord} (Türkçe anlamı: ${targetMeaningTr})\nKullanıcı Cümlesi: ${sentence}`
+                  }
+                ]
+              }
+            ],
+            generationConfig: {
+              temperature: 0.2,
+              responseMimeType: 'application/json',
+              responseSchema: {
+                type: 'OBJECT',
+                properties: {
+                  is_correct: { type: 'BOOLEAN' },
+                  wrong_parts: { type: 'ARRAY', items: { type: 'STRING' } },
+                  corrected_sentence: { type: 'STRING' },
+                  explanation_tr: { type: 'STRING' }
+                },
+                required: ['is_correct', 'wrong_parts', 'corrected_sentence', 'explanation_tr']
+              }
+            }
+          })
+        });
+
+        if (!response.ok) {
+          const errText = await response.text();
+          throw new Error(`API_${response.status}: ${errText}`);
+        }
+
+        const data = await response.json();
+        const modelText =
+          data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
+        const cleaned = String(modelText)
+          .replace(/^```json\s*/i, '')
+          .replace(/^```\s*/i, '')
+          .replace(/\s*```$/i, '')
+          .trim();
+        return JSON.parse(cleaned);
+      }
+
+      function runLocalGrammarFallback(card, sentence) {
+        const rawTokens = sentence.trim().split(/\s+/).filter(Boolean);
+        const lowerTokens = rawTokens.map((t) => t.toLowerCase().replace(/^[^a-z']+|[^a-z']+$/gi, ''));
+        const targetLower = card.word.toLowerCase();
+        const contractions = {
+          "i'm": 'I am',
+          "he's": 'he is',
+          "she's": 'she is',
+          "it's": 'it is',
+          "we're": 'we are',
+          "you're": 'you are',
+          "they're": 'they are',
+          "isn't": 'is not',
+          "aren't": 'are not'
+        };
+        const beVerbs = new Set(['am', 'is', 'are', 'was', 'were', "i'm", "he's", "she's", "it's", "we're", "you're", "they're", "isn't", "aren't"]);
+        const determiners = new Set(['a', 'an', 'the', 'this', 'that', 'my', 'your', 'his', 'her', 'its', 'our', 'their']);
+        const possessives = new Set(['mine', 'yours', 'hers', 'ours', 'theirs']);
+
+        const wrongParts = [];
+        const issues = [];
+        const seen = new Set();
+
+        const renderedTokens = rawTokens.map((tok, idx) => {
+          const clean = lowerTokens[idx];
+          const expanded = contractions[clean] ? ` (${contractions[clean]})` : '';
+          let status = 'ok';
+
+          if (seen.has(clean) && (clean === targetLower || beVerbs.has(clean))) {
+            status = 'wrong';
+            wrongParts.push(tok);
+            issues.push(`"${tok}" tekrarlanmış.`);
+          } else if (possessives.has(clean) && idx < rawTokens.length - 1 && !beVerbs.has(lowerTokens[idx + 1])) {
+            status = 'amber';
+            wrongParts.push(tok);
+            issues.push(`"${tok}" iyelik zamirinin yeri doğal değil.`);
+          } else if (clean === 'a' && lowerTokens[idx + 1] && /^[aeiou]/.test(lowerTokens[idx + 1])) {
+            status = 'wrong';
+            wrongParts.push(tok);
+            issues.push('Sesli harfle başlayan kelimeden önce "an" kullanılmalı.');
+          } else if (clean === 'an' && lowerTokens[idx + 1] && /^[^aeiou]/.test(lowerTokens[idx + 1])) {
+            status = 'wrong';
+            wrongParts.push(tok);
+            issues.push('Sessiz harfle başlayan kelimeden önce "a" kullanılmalı.');
+          } else if (beVerbs.has(clean) && idx === rawTokens.length - 1 && rawTokens.length > 1) {
+            status = 'amber';
+            wrongParts.push(tok);
+            issues.push(`"${tok}" yardımcı fiilinin cümle sonundaki yeri yanlış.`);
+          } else if (determiners.has(clean) && idx > 0 && beVerbs.has(lowerTokens[idx - 1]) && idx === rawTokens.length - 1) {
+            status = 'amber';
+            wrongParts.push(tok);
+            issues.push(`"${tok}" belirteci tek başına sonda kalmış.`);
+          }
+
+          seen.add(clean);
+          const cls =
+            status === 'wrong'
+              ? 'bg-rose-500/20 text-rose-200 underline decoration-rose-400 decoration-2 font-semibold'
+              : status === 'amber'
+              ? 'bg-amber-500/20 text-amber-200 underline decoration-amber-400 decoration-2 font-semibold'
+              : 'text-slate-100';
+          return `<span class="rounded px-1 py-0.5 ${cls}">${escapeHtml(tok)}${expanded ? `<span class="text-xs text-indigo-300">${escapeHtml(expanded)}</span>` : ''}</span>`;
+        });
+
+        const hasTarget = lowerTokens.includes(targetLower);
+        if (!hasTarget) {
+          issues.unshift(`Hedef kelime "${card.word}" cümlede geçmiyor.`);
+        }
+
+        const deduped = [];
+        const usedWords = new Set();
+        const trailingPossessives = [];
+        for (const tok of rawTokens) {
+          const clean = tok.toLowerCase().replace(/^[^a-z']+|[^a-z']+$/gi, '');
+          if (!clean) continue;
+          if (possessives.has(clean)) {
+            trailingPossessives.push(clean);
+            continue;
+          }
+          if (usedWords.has(clean) && (clean === targetLower || beVerbs.has(clean))) continue;
+          usedWords.add(clean);
+          deduped.push(clean);
+        }
+
+        const det = deduped.filter((w) => determiners.has(w));
+        const be = deduped.filter((w) => beVerbs.has(w));
+        const rest = deduped.filter((w) => !determiners.has(w) && !beVerbs.has(w));
+        let suggestion = [...det, ...rest.slice(0, 1), ...(be.length ? be.slice(0, 1) : ['is']), ...rest.slice(1)].join(' ');
+        if (trailingPossessives.length) {
+          suggestion += `, and it is ${trailingPossessives[0]}`;
+        }
+        suggestion = suggestion ? suggestion.charAt(0).toUpperCase() + suggestion.slice(1) + '.' : card.example;
+
+        const isCorrect = hasTarget && wrongParts.length === 0 && issues.length === 0;
+        return {
+          is_correct: isCorrect,
+          renderedTokensHtml: renderedTokens.join(' '),
+          wrong_parts: wrongParts,
+          corrected_sentence: isCorrect ? sentence : suggestion,
+          explanation_tr: isCorrect
+            ? 'Yerel Amerikan İngilizcesi kontrolüne göre cümle yapısı uygun görünüyor.'
+            : `${issues.join(' ')} (Yerel kontrol modu)`
+        };
+      }
+
+      function renderSentenceFeedback(userSentence, verdict, isLocalFallback = false) {
+        sentenceFeedback.classList.remove('hidden');
+
+        if (verdict.is_correct) {
+          sentenceFeedback.innerHTML = `
+            <div class="space-y-2">
+              <div class="rounded-2xl border border-emerald-400/40 bg-emerald-500/15 p-3.5 text-emerald-100 space-y-1.5">
+                <div class="flex items-center gap-2 font-semibold text-emerald-200">
+                  <span>✓</span>
+                  <span>Harika! Cümlen doğru.</span>
+                </div>
+                <p class="text-sm text-emerald-100/95">${escapeHtml(verdict.explanation_tr || 'Hedef kelime ve dilbilgisi kuralları uygun.')}</p>
+                <p class="text-sm font-medium text-white">Doğru kullanım: ${escapeHtml(verdict.corrected_sentence || userSentence)}</p>
+              </div>
+            </div>
+          `;
+          return;
+        }
+
+        const markedSentence = verdict.renderedTokensHtml || highlightWrongParts(userSentence, verdict.wrong_parts);
+        sentenceFeedback.innerHTML = `
+          <div class="space-y-2.5">
+            <div class="rounded-2xl border border-rose-500/40 bg-slate-950/90 p-3.5 text-slate-100">
+              <div class="text-xs font-semibold uppercase tracking-wide text-rose-300">Yazdığın Cümle</div>
+              <p class="mt-1 text-sm leading-relaxed flex flex-wrap gap-1">${markedSentence}</p>
+            </div>
+            <div class="rounded-2xl border border-emerald-400/40 bg-emerald-500/15 p-3.5 text-emerald-100 space-y-1.5">
+              <div class="text-xs font-semibold uppercase tracking-wide text-emerald-300">✓ Doğrusu bu (Bunu mu demek istedin?)</div>
+              <p class="text-sm font-semibold text-white">${escapeHtml(verdict.corrected_sentence || '')}</p>
+              <p class="text-sm leading-relaxed text-emerald-100/95">${escapeHtml(verdict.explanation_tr || '')}</p>
+            </div>
+          </div>
+        `;
+      }
+
+      async function evaluateUserSentence() {
+        const card = DECK[state.currentIndex] || DECK[0];
+        const userSentence = (userSentenceInput.value || '').trim();
+
+        sentenceFeedback.classList.remove('hidden');
+        if (!userSentence) {
+          sentenceFeedback.innerHTML =
+            '<div class="rounded-xl border border-amber-400/35 bg-amber-500/15 p-3 text-amber-200">Lütfen önce İngilizce bir cümle yaz.</div>';
+          return;
+        }
+
+        if (!getGeminiApiKey()) {
+          const localVerdict = runLocalGrammarFallback(card, userSentence);
+          renderSentenceFeedback(userSentence, localVerdict, true);
+          return;
+        }
+
+        checkSentenceBtn.disabled = true;
+        sentenceFeedback.innerHTML =
+          '<div class="rounded-xl border border-slate-700 bg-slate-900/90 p-3 text-slate-300">Gemini gramer kontrolü yapılıyor...</div>';
+
+        try {
+          const verdict = await checkSentenceWithGemini(card.word, card.meaning, userSentence);
+          renderSentenceFeedback(userSentence, verdict, false);
+        } catch (err) {
+          const localVerdict = runLocalGrammarFallback(card, userSentence);
+          renderSentenceFeedback(userSentence, localVerdict, true);
+          showToast(`Gemini isteği tamamlanamadı (${err.message}); yerel kontrol gösterildi.`, 'info');
+        } finally {
+          checkSentenceBtn.disabled = false;
+        }
+      }
+
+      function getDueCardsForDate(dateStr) {
+        return DECK.filter(
+          (card) => !state.progress[card.id].mastered && state.progress[card.id].dueDate <= dateStr
+        );
+      }
+
+      function render() {
+        studyDateInput.value = state.selectedDate;
+        const dueCards = getDueCardsForDate(state.selectedDate);
+        dueCountBadge.textContent = `${dueCards.length} kart tekrar bekliyor`;
+
+        // Kuyruk çipleri (Ustalaşmış / Puanlanmış / Bugün)
+        queueChips.innerHTML = '';
+        DECK.forEach((card, idx) => {
+          const prog = state.progress[card.id];
+          const isMastered = !!prog.mastered;
+          const isDue = !isMastered && prog.dueDate <= state.selectedDate;
+          const isCurrent = idx === state.currentIndex;
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `px-3 py-1.5 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5 cursor-pointer ${
+            isCurrent
+              ? 'bg-indigo-600 border-indigo-400 text-white'
+              : isMastered
+              ? 'bg-purple-500/15 border-purple-400/35 text-purple-200 hover:bg-purple-500/25'
+              : isDue
+              ? 'bg-amber-500/15 border-amber-400/35 text-amber-200 hover:bg-amber-500/25'
+              : 'bg-slate-900/70 border-slate-700/70 text-slate-400 hover:bg-slate-800'
+          }`;
+          btn.innerHTML = `
+            <span>${card.word}</span>
+            <span class="opacity-75">${isMastered ? '• ★ Ustalaştı' : isDue ? '• Bugün' : `• (${prog.dueDate})`}</span>
+          `;
+          btn.addEventListener('click', () => {
+            state.currentIndex = idx;
+            isFlipped = false;
+            clearSentenceBox();
+            saveState();
+            render();
+          });
+          queueChips.appendChild(btn);
+        });
+
+        const card = DECK[state.currentIndex] || DECK[0];
+        const prog = state.progress[card.id];
+        const isMastered = !!prog.mastered;
+        const isDue = !isMastered && prog.dueDate <= state.selectedDate;
+        const intervals = computeIntervals(prog);
+
+        cardPositionText.textContent = `Kart ${state.currentIndex + 1} / ${DECK.length}`;
+        cardDueInfoText.textContent = isMastered
+          ? '★ Ustalaştın — tekrar kuyruğundan ayrıldı'
+          : isDue
+          ? 'Bugün puanlanmayı bekliyor'
+          : `Puanlandı • Sonraki: ${prog.dueDate}`;
+
+        frontPosBadge.textContent = card.pos;
+        frontLevelBadge.textContent = card.level;
+        frontWord.textContent = card.word;
+        frontScheduleNote.textContent = isMastered
+          ? 'Adım gibi biliyorsun (geri almak için aşağıdaki butonu kullan)'
+          : isDue
+          ? 'Bugün tekrar zamanı geldi'
+          : `Bu kart puanlandı (${prog.dueDate} tarihinde tekrar gelecek)`;
+
+        backWordLabel.textContent = `${card.word} (${card.pos} - ${card.level})`;
+        backVisualBox.innerHTML = card.svg || '';
+        backMeaning.textContent = card.meaning;
+        backExample.textContent = card.example;
+        backScene.textContent = card.scene;
+
+        sentenceTargetWord.textContent = card.word;
+
+        masterBtn.textContent = isMastered ? '↺ Tekrara Geri Al' : '★ Ustalaştım (Ayır)';
+        masterBtn.classList.toggle('bg-purple-600', isMastered);
+        masterBtn.classList.toggle('text-white', isMastered);
+
+        hardIntervalLabel.textContent = `+${intervals.hard} gün`;
+        goodIntervalLabel.textContent = `+${intervals.good} gün`;
+        easyIntervalLabel.textContent = `+${intervals.easy} gün`;
+
+        // Puanlama butonları sadece vadesi gelen (ustalaşılmamış) kartta bir kez seçilebilir
+        ratingButtons.forEach((b) => {
+          b.disabled = !isDue;
+          b.classList.toggle('opacity-40', !isDue);
+          b.classList.toggle('cursor-not-allowed', !isDue);
+        });
+
+        // Gezinme ve çevirme her zaman açık
+        prevCardBtn.disabled = false;
+        nextCardBtn.disabled = false;
+        flipBtn.disabled = false;
+
+        flashcard3d.classList.toggle('is-flipped', isFlipped);
+      }
+
+      function flipCard() {
+        isFlipped = !isFlipped;
+        flashcard3d.classList.toggle('is-flipped', isFlipped);
+      }
+
+      function handleRating(rating) {
+        const card = DECK[state.currentIndex];
+        const prog = state.progress[card.id];
+        if (prog.dueDate > state.selectedDate) return;
+
+        const intervals = computeIntervals(prog);
+        const days = intervals[rating] ?? 0;
+
+        prog.intervalDays = days;
+        prog.dueDate = addDays(state.selectedDate, days);
+        prog.reps = rating === 'again' ? prog.reps : prog.reps + 1;
+        prog.lastRating = rating;
+
+        isFlipped = false;
+        clearSentenceBox();
+
+        const dueCards = getDueCardsForDate(state.selectedDate);
+        if (dueCards.length > 0) {
+          const nextDue = dueCards.find((c) => c.id !== card.id) || dueCards[0];
+          state.currentIndex = DECK.findIndex((c) => c.id === nextDue.id);
+        }
+
+        saveState();
+        render();
+
+        const labels = {
+          again: 'Tekrar (Bugün)',
+          hard: `Zor (+${days} gün)`,
+          good: `Orta (+${days} gün)`,
+          easy: `Kolay (+${days} gün)`
+        };
+        showToast(`${card.word} kartı "${labels[rating]}" olarak kaydedildi.`, 'success');
+      }
+
+      // Olay dinleyicileri
+      flashcard3d.addEventListener('click', flipCard);
+      flashcard3d.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          flipCard();
+        }
+      });
+      flipBtn.addEventListener('click', flipCard);
+
+      prevCardBtn.addEventListener('click', () => {
+        state.currentIndex = (state.currentIndex - 1 + DECK.length) % DECK.length;
+        isFlipped = false;
+        clearSentenceBox();
+        saveState();
+        render();
+      });
+
+      nextCardBtn.addEventListener('click', () => {
+        state.currentIndex = (state.currentIndex + 1) % DECK.length;
+        isFlipped = false;
+        clearSentenceBox();
+        saveState();
+        render();
+      });
+
+      ratingButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const rating = btn.dataset.rating;
+          if (rating) handleRating(rating);
+        });
+      });
+
+      masterBtn.addEventListener('click', () => {
+        const card = DECK[state.currentIndex];
+        const prog = state.progress[card.id];
+        prog.mastered = !prog.mastered;
+        clearSentenceBox();
+        saveState();
+        render();
+        showToast(
+          prog.mastered
+            ? `${card.word} "Ustalaştım" listesine ayrıldı.`
+            : `${card.word} tekrar kuyruğuna geri alındı.`,
+          'info'
+        );
+      });
+
+      checkSentenceBtn.addEventListener('click', evaluateUserSentence);
+      userSentenceInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') evaluateUserSentence();
+      });
+
+      studyDateInput.addEventListener('change', (e) => {
+        if (e.target.value) {
+          state.selectedDate = e.target.value;
+          isFlipped = false;
+          clearSentenceBox();
+          saveState();
+          render();
+          showToast(`Tarih ${state.selectedDate} olarak güncellendi.`, 'info');
+        }
+      });
+
+      document.getElementById('resetProgressBtn').addEventListener('click', () => {
+        state = createDefaultState();
+        isFlipped = false;
+        clearSentenceBox();
+        saveState();
+        render();
+        showToast('Tüm SRS ilerlemesi sıfırlandı.', 'info');
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>
