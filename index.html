@@ -1194,7 +1194,7 @@
 
       async function lookupWordWithGemini(word, lang = 'en', contextTr = '', contextEn = '') {
         const apiKey = getGeminiApiKey();
-        if (!apiKey) return null;
+        if (!apiKey) throw new Error('API key yok');
         const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
         const promptText = lang === 'tr'
           ? `Türkçe cümledeki "${word}" kelimesinin İngilizce karşılığını (en fazla 1-2 kelime), Türkçe türünü (İsim, Sıfat, Fiil, Zamir, Zarf veya Edat) ve İngilizce kelime halini JSON döndür: {"en_word":"...","pos":"...","meaning":"..."}. Bağlam TR: "${contextTr}" / Bağlam EN: "${contextEn}"`
@@ -1220,9 +1220,12 @@
             }
           })
         });
-        if (!response.ok) return null;
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
         const data = await response.json();
         const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        if (!text) throw new Error('Boş yanıt');
         return JSON.parse(text.replace(/^```json\s*/i, '').replace(/\s*```$/i, '').trim());
       }
 
@@ -1305,7 +1308,17 @@
               popoverPos.textContent = finalPos;
               positionWordPopover(anchorEl);
             }
-          } catch (err) {}
+          } catch (err) {
+            const errMsg = err?.message || 'Hata';
+            popoverMeaning.textContent =
+              errMsg === 'HTTP 400' || errMsg === 'HTTP 403'
+                ? 'API key geçersiz'
+                : errMsg === 'HTTP 429'
+                ? 'Kota doldu, bekle'
+                : `Çevrilemedi (${errMsg})`;
+            popoverPos.textContent = 'API Hatası';
+            positionWordPopover(anchorEl);
+          }
         }
       }
 
