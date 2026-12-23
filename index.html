@@ -428,6 +428,8 @@
       // İsteğe bağlı sabit fallback anahtar
       const GEMINI_API_KEY = '';
       const GEMINI_STORAGE_KEY = 'gemini_sentence_checker_key_v1';
+      // 404 hatasını önlemek için sırayla denenecek modeller
+      const GEMINI_MODELS = ['gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-2.5-flash'];
 
       const GEMINI_SYSTEM_INSTRUCTION = [
         'Sen bir İngilizce öğretmenisin. Kullanıcının verdiği hedef kelime ve İngilizce cümleyi değerlendir.',
@@ -1195,38 +1197,46 @@
       async function lookupWordWithGemini(word, lang = 'en', contextTr = '', contextEn = '') {
         const apiKey = getGeminiApiKey();
         if (!apiKey) throw new Error('API key yok');
-        const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
         const promptText = lang === 'tr'
           ? `Türkçe cümledeki "${word}" kelimesinin İngilizce karşılığını (en fazla 1-2 kelime), Türkçe türünü (İsim, Sıfat, Fiil, Zamir, Zarf veya Edat) ve İngilizce kelime halini JSON döndür: {"en_word":"...","pos":"...","meaning":"..."}. Bağlam TR: "${contextTr}" / Bağlam EN: "${contextEn}"`
           : `İngilizce kelime: "${word}". Türkçe dilbilgisi türünü (İsim, Sıfat, Fiil, Zamir, Zarf veya Edat) ve 1-2 kelimelik en kısa Türkçe anlamını JSON döndür: {"en_word":"${word}","pos":"...","meaning":"..."}`;
 
-        const response = await fetch(endpoint, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-          body: JSON.stringify({
-            contents: [{ role: 'user', parts: [{ text: promptText }] }],
-            generationConfig: {
-              temperature: 0.1,
-              responseMimeType: 'application/json',
-              responseSchema: {
-                type: 'OBJECT',
-                properties: {
-                  en_word: { type: 'STRING' },
-                  pos: { type: 'STRING' },
-                  meaning: { type: 'STRING' }
-                },
-                required: ['en_word', 'pos', 'meaning']
+        let lastErr = new Error('HTTP 404');
+        for (const model of GEMINI_MODELS) {
+          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+          const response = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+            body: JSON.stringify({
+              contents: [{ role: 'user', parts: [{ text: promptText }] }],
+              generationConfig: {
+                temperature: 0.1,
+                responseMimeType: 'application/json',
+                responseSchema: {
+                  type: 'OBJECT',
+                  properties: {
+                    en_word: { type: 'STRING' },
+                    pos: { type: 'STRING' },
+                    meaning: { type: 'STRING' }
+                  },
+                  required: ['en_word', 'pos', 'meaning']
+                }
               }
-            }
-          })
-        });
-        if (!response.ok) {
-          throw new Error(`HTTP ${response.status}`);
+            })
+          });
+          if (response.status === 404) {
+            lastErr = new Error(`HTTP 404 (${model})`);
+            continue;
+          }
+          if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+          }
+          const data = await response.json();
+          const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          if (!text) throw new Error('Boş yanıt');
+          return JSON.parse(text.replace(/^```json\s*/i, '').replace(/\s*```$/i, '').trim());
         }
-        const data = await response.json();
-        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-        if (!text) throw new Error('Boş yanıt');
-        return JSON.parse(text.replace(/^```json\s*/i, '').replace(/\s*```$/i, '').trim());
+        throw lastErr;
       }
 
       function positionWordPopover(anchorEl) {
@@ -1363,60 +1373,66 @@
         const apiKey = getGeminiApiKey();
         if (!apiKey) throw new Error('MISSING_API_KEY');
 
-        const endpoint =
-          'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
-
-        const response = await fetch(endpoint, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-goog-api-key': apiKey
-          },
-          body: JSON.stringify({
-            systemInstruction: {
-              parts: [{ text: GEMINI_SYSTEM_INSTRUCTION }]
+        let lastErr = new Error('API_404');
+        for (const model of GEMINI_MODELS) {
+          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+          const response = await fetch(endpoint, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': apiKey
             },
-            contents: [
-              {
-                role: 'user',
-                parts: [
-                  {
-                    text: `Hedef Kelime: ${targetWord} (Türkçe anlamı: ${targetMeaningTr})\nKullanıcı Cümlesi: ${sentence}`
-                  }
-                ]
+            body: JSON.stringify({
+              systemInstruction: {
+                parts: [{ text: GEMINI_SYSTEM_INSTRUCTION }]
+              },
+              contents: [
+                {
+                  role: 'user',
+                  parts: [
+                    {
+                      text: `Hedef Kelime: ${targetWord} (Türkçe anlamı: ${targetMeaningTr})\nKullanıcı Cümlesi: ${sentence}`
+                    }
+                  ]
+                }
+              ],
+              generationConfig: {
+                temperature: 0.2,
+                responseMimeType: 'application/json',
+                responseSchema: {
+                  type: 'OBJECT',
+                  properties: {
+                    is_correct: { type: 'BOOLEAN' },
+                    wrong_parts: { type: 'ARRAY', items: { type: 'STRING' } },
+                    corrected_sentence: { type: 'STRING' },
+                    explanation_tr: { type: 'STRING' }
+                  },
+                  required: ['is_correct', 'wrong_parts', 'corrected_sentence', 'explanation_tr']
+                }
               }
-            ],
-            generationConfig: {
-              temperature: 0.2,
-              responseMimeType: 'application/json',
-              responseSchema: {
-                type: 'OBJECT',
-                properties: {
-                  is_correct: { type: 'BOOLEAN' },
-                  wrong_parts: { type: 'ARRAY', items: { type: 'STRING' } },
-                  corrected_sentence: { type: 'STRING' },
-                  explanation_tr: { type: 'STRING' }
-                },
-                required: ['is_correct', 'wrong_parts', 'corrected_sentence', 'explanation_tr']
-              }
-            }
-          })
-        });
+            })
+          });
 
-        if (!response.ok) {
-          const errText = await response.text();
-          throw new Error(`API_${response.status}: ${errText}`);
+          if (response.status === 404) {
+            lastErr = new Error(`API_404_${model}`);
+            continue;
+          }
+          if (!response.ok) {
+            const errText = await response.text();
+            throw new Error(`API_${response.status}: ${errText}`);
+          }
+
+          const data = await response.json();
+          const modelText =
+            data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
+          const cleaned = String(modelText)
+            .replace(/^```json\s*/i, '')
+            .replace(/^```\s*/i, '')
+            .replace(/\s*```$/i, '')
+            .trim();
+          return JSON.parse(cleaned);
         }
-
-        const data = await response.json();
-        const modelText =
-          data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
-        const cleaned = String(modelText)
-          .replace(/^```json\s*/i, '')
-          .replace(/^```\s*/i, '')
-          .replace(/\s*```$/i, '')
-          .trim();
-        return JSON.parse(cleaned);
+        throw lastErr;
       }
 
       function runLocalGrammarFallback(card, sentence) {
