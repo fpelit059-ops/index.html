@@ -428,8 +428,33 @@
       // İsteğe bağlı sabit fallback anahtar
       const GEMINI_API_KEY = '';
       const GEMINI_STORAGE_KEY = 'gemini_sentence_checker_key_v1';
-      // 404 hatasını önlemek için sırayla denenecek modeller
-      const GEMINI_MODELS = ['gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-2.5-flash'];
+      // 404 hatasını önlemek için önce API anahtarının desteklediği gerçek modeller otomatik çekilir
+      let cachedAvailableModels = null;
+      const GEMINI_FALLBACK_MODELS = ['gemini-2.0-flash', 'gemini-1.5-flash-latest', 'gemini-2.5-flash'];
+
+      async function getAvailableGeminiModels(apiKey) {
+        if (cachedAvailableModels && cachedAvailableModels.length > 0) return cachedAvailableModels;
+        try {
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+          if (!res.ok) return GEMINI_FALLBACK_MODELS;
+          const data = await res.json();
+          const list = (data.models || [])
+            .filter((m) => (m.supportedGenerationMethods || []).includes('generateContent'))
+            .map((m) => String(m.name || '').replace(/^models\//, ''))
+            .filter((name) => name.includes('gemini'));
+          // Önce flash modellerini başa al (en hızlı ve ücretsiz katmanda en stabil olanlar)
+          list.sort((a, b) => {
+            const aFlash = a.includes('flash') ? 0 : 1;
+            const bFlash = b.includes('flash') ? 0 : 1;
+            return aFlash - bFlash;
+          });
+          if (list.length > 0) {
+            cachedAvailableModels = list;
+            return list;
+          }
+        } catch (err) {}
+        return GEMINI_FALLBACK_MODELS;
+      }
 
       const GEMINI_SYSTEM_INSTRUCTION = [
         'Sen bir İngilizce öğretmenisin. Kullanıcının verdiği hedef kelime ve İngilizce cümleyi değerlendir.',
@@ -1201,8 +1226,9 @@
           ? `Türkçe cümledeki "${word}" kelimesinin İngilizce karşılığını (en fazla 1-2 kelime), Türkçe türünü (İsim, Sıfat, Fiil, Zamir, Zarf veya Edat) ve İngilizce kelime halini JSON döndür: {"en_word":"...","pos":"...","meaning":"..."}. Bağlam TR: "${contextTr}" / Bağlam EN: "${contextEn}"`
           : `İngilizce kelime: "${word}". Türkçe dilbilgisi türünü (İsim, Sıfat, Fiil, Zamir, Zarf veya Edat) ve 1-2 kelimelik en kısa Türkçe anlamını JSON döndür: {"en_word":"${word}","pos":"...","meaning":"..."}`;
 
+        const modelsToTry = await getAvailableGeminiModels(apiKey);
         let lastErr = new Error('HTTP 404');
-        for (const model of GEMINI_MODELS) {
+        for (const model of modelsToTry) {
           const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
           const response = await fetch(endpoint, {
             method: 'POST',
@@ -1373,8 +1399,9 @@
         const apiKey = getGeminiApiKey();
         if (!apiKey) throw new Error('MISSING_API_KEY');
 
+        const modelsToTry = await getAvailableGeminiModels(apiKey);
         let lastErr = new Error('API_404');
-        for (const model of GEMINI_MODELS) {
+        for (const model of modelsToTry) {
           const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
           const response = await fetch(endpoint, {
             method: 'POST',
