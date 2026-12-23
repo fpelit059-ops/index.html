@@ -9,13 +9,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
-    /* Temel tipografi ve dokunmatik iyileştirmeleri */
     body {
       font-family: 'Inter', system-ui, -apple-system, sans-serif;
       -webkit-tap-highlight-color: transparent;
     }
 
-    /* 3D kart çevirme kurgusu */
     .perspective-1200 {
       perspective: 1200px;
     }
@@ -49,7 +47,7 @@
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen selection:bg-indigo-500/30 selection:text-indigo-200">
   <div id="app" class="max-w-3xl mx-auto px-4 pt-6 pb-36 sm:pt-8 sm:pb-24 space-y-6">
-    <!-- Üst Başlık ve Tarih Seçici -->
+    <!-- Üst Başlık ve Gerçek Tarih / 24 Saat Sayacı -->
     <header class="bg-slate-900/90 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div class="space-y-1">
@@ -67,15 +65,13 @@
         </div>
 
         <div class="flex flex-col gap-1.5 sm:items-end">
-          <label for="studyDate" class="text-xs font-medium text-slate-400">
-            Çalışma Tarihi
-          </label>
-          <input
-            id="studyDate"
-            type="date"
-            value="2026-12-22"
-            class="bg-slate-950 border border-slate-700 focus:border-indigo-400 focus:outline-none rounded-2xl px-4 py-2.5 text-sm font-medium text-white w-full sm:w-auto"
-          />
+          <span class="text-xs font-medium text-slate-400">Otomatik Cihaz Tarihi</span>
+          <div id="todayDateDisplay" class="bg-slate-950 border border-slate-700 rounded-2xl px-4 py-2 text-sm font-semibold text-white">
+            —
+          </div>
+          <div id="nextUnlockCountdown" class="inline-flex items-center gap-1.5 text-[11px] font-medium text-indigo-300 bg-indigo-500/10 border border-indigo-400/25 rounded-full px-3 py-1">
+            Sonraki 4 yeni karta kalan süre: hesaplanıyor...
+          </div>
         </div>
       </div>
 
@@ -96,10 +92,13 @@
     <!-- Tekrar Kuyruğu & Durum Çubuğu -->
     <section class="bg-slate-900/75 border border-slate-800 rounded-3xl p-4 sm:p-5 space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <span class="text-sm font-semibold text-white">Bugünkü Tekrar Kuyruğu</span>
           <span id="dueCountBadge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-400/30">
             4 kart tekrar bekliyor
+          </span>
+          <span id="unlockedInfoBadge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700">
+            Açık: 8 / 20
           </span>
         </div>
         <button
@@ -125,9 +124,14 @@
           <!-- Ön Yüz -->
           <div class="card-face bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950/70 border border-slate-700/80 rounded-3xl p-6 sm:p-8 flex flex-col justify-between shadow-2xl">
             <div class="flex items-center justify-between gap-2">
-              <span id="frontPosBadge" class="px-3 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-200 border border-slate-700">
-                İsim
-              </span>
+              <div class="flex items-center gap-2">
+                <span id="frontPosBadge" class="px-3 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-200 border border-slate-700">
+                  İsim
+                </span>
+                <span id="frontDayBadge" class="px-3 py-1 rounded-full text-xs font-semibold bg-slate-800/80 text-indigo-200 border border-slate-700">
+                  Gün 1
+                </span>
+              </div>
               <span id="frontLevelBadge" class="px-3 py-1 rounded-full text-xs font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
                 A1
               </span>
@@ -157,13 +161,11 @@
 
             <div class="space-y-3 my-auto py-2">
               <div class="flex items-center gap-4">
-                <div id="backVisualBox" class="w-20 h-20 sm:w-24 sm:h-24 shrink-0 rounded-2xl overflow-hidden border border-indigo-400/30 bg-slate-950/80 flex items-center justify-center shadow-inner">
-                  <!-- Dinamik görsel sahne buraya yerleşir -->
-                </div>
+                <div id="backVisualBox" class="w-20 h-20 sm:w-24 sm:h-24 shrink-0 rounded-2xl overflow-hidden border border-indigo-400/30 bg-slate-950/80 flex items-center justify-center shadow-inner"></div>
                 <div>
                   <p class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Türkçe Anlamı</p>
                   <p id="backMeaning" class="text-2xl sm:text-3xl font-bold text-white mt-0.5">Elma</p>
-                  <p id="backScene" class="text-xs text-amber-200/90 leading-snug mt-1.5">Dalından yeni koparılmış, parlak kırmızı bir elmayı kütürdeterek ısırıyorsun.</p>
+                  <p id="backScene" class="text-xs text-amber-200/90 leading-snug mt-1.5"></p>
                 </div>
               </div>
 
@@ -171,12 +173,13 @@
                 <p class="text-[11px] uppercase tracking-wider text-indigo-300 font-semibold mb-1">
                   Örnek Cümle (am / is / are)
                 </p>
-                <p id="backExample" class="text-base sm:text-lg font-medium text-slate-100">The apple is very sweet.</p>
+                <p id="backExample" class="text-base sm:text-lg font-medium text-slate-100"></p>
               </div>
             </div>
           </div>
         </div>
       </div>
+
       <!-- Kart Gezinme & Ustalaştım -->
       <div class="flex flex-wrap items-center justify-between gap-2.5 pt-1">
         <button
@@ -280,10 +283,12 @@
 
   <script>
     (function () {
-      const STORAGE_KEY = 'english_3d_cards_week1_v2';
-      const DEFAULT_DATE = '2026-12-22';
+      const STORAGE_KEY = 'english_3d_cards_week1_v3';
+      const OLD_STORAGE_KEY = 'english_3d_cards_week1_v2';
+      const NEW_CARDS_PER_DAY = 4;
+      const DAY_MS = 24 * 60 * 60 * 1000;
 
-      // İsteğe bağlı sabit fallback anahtar (önerilen: arayüzdeki kutudan kaydetmek)
+      // İsteğe bağlı sabit fallback anahtar
       const GEMINI_API_KEY = '';
       const GEMINI_STORAGE_KEY = 'gemini_sentence_checker_key_v1';
 
@@ -294,10 +299,12 @@
         '3. Yanıtı mutlaka şu JSON formatında döndür: {"is_correct": true/false, "wrong_parts": ["hatalı kelime veya öbek"], "corrected_sentence": "cümlenin en doğal ve doğru hali", "explanation_tr": "hata varsa nedenini açıklayan kısa, öğretici Türkçe not"}'
       ].join('\n');
 
-      // 1. Hafta kelime destesi (To Be: am/is/are)
+      // 1. Hafta: Pazartesi'ye kadar 5 Gün x 4 Kelime = 20 benzersiz kelime
       const DECK = [
+        // GÜN 1 (Dün - 22 Aralık)
         {
           id: 'apple',
+          day: 1,
           word: 'Apple',
           pos: 'İsim',
           level: 'A1',
@@ -308,6 +315,7 @@
         },
         {
           id: 'empty',
+          day: 1,
           word: 'Empty',
           pos: 'Sıfat',
           level: 'A2',
@@ -318,6 +326,7 @@
         },
         {
           id: 'nervous',
+          day: 1,
           word: 'Nervous',
           pos: 'Sıfat',
           level: 'A2',
@@ -328,6 +337,7 @@
         },
         {
           id: 'unique',
+          day: 1,
           word: 'Unique',
           pos: 'Sıfat',
           level: 'B2',
@@ -335,8 +345,196 @@
           example: 'Your talent is unique.',
           scene: 'Gri kuş sürüsünün ortasında parlak renkli tüyleriyle süzülen tek bir kuş.',
           svg: `<svg viewBox="0 0 120 120" class="w-full h-full"><rect width="120" height="120" fill="#0c1324"/><circle cx="30" cy="70" r="10" fill="#475569"/><circle cx="90" cy="70" r="10" fill="#475569"/><circle cx="24" cy="46" r="8" fill="#334155"/><circle cx="96" cy="46" r="8" fill="#334155"/><polygon points="60,22 71,48 99,50 77,67 84,94 60,79 36,94 43,67 21,50 49,48" fill="#facc15"/><circle cx="60" cy="60" r="10" fill="#f472b6"/></svg>`
+        },
+        // GÜN 2 (Yeni 4 kelime)
+        {
+          id: 'bridge',
+          day: 2,
+          word: 'Bridge',
+          pos: 'İsim',
+          level: 'A2',
+          meaning: 'Köprü',
+          example: 'The old bridge is very strong.',
+          scene: 'Nehrin iki yakasını birbirine bağlayan kırmızı kemerli bir köprü.',
+          svg: `<svg viewBox="0 0 120 120" class="w-full h-full"><rect width="120" height="120" fill="#0f172a"/><rect x="0" y="78" width="120" height="42" fill="#0284c7" opacity="0.7"/><path d="M10 78 Q60 26 110 78" fill="none" stroke="#f43f5e" stroke-width="8"/><line x1="25" y1="64" x2="25" y2="78" stroke="#fecdd3" stroke-width="3"/><line x1="60" y1="48" x2="60" y2="78" stroke="#fecdd3" stroke-width="3"/><line x1="95" y1="64" x2="95" y2="78" stroke="#fecdd3" stroke-width="3"/></svg>`
+        },
+        {
+          id: 'quiet',
+          day: 2,
+          word: 'Quiet',
+          pos: 'Sıfat',
+          level: 'A1',
+          meaning: 'Sessiz, sakin',
+          example: 'The library is quiet today.',
+          scene: 'Kitaplarla dolu huzurlu bir kütüphanede fısıltı bile duyulmuyor.',
+          svg: `<svg viewBox="0 0 120 120" class="w-full h-full"><rect width="120" height="120" fill="#1e1b4b"/><circle cx="60" cy="60" r="34" fill="#312e81"/><rect x="44" y="42" width="32" height="36" rx="4" fill="#a5b4fc"/><line x1="50" y1="52" x2="70" y2="52" stroke="#1e1b4b" stroke-width="3"/><line x1="50" y1="62" x2="66" y2="62" stroke="#1e1b4b" stroke-width="3"/><circle cx="82" cy="36" r="6" fill="#fde047"/></svg>`
+        },
+        {
+          id: 'hungry',
+          day: 2,
+          word: 'Hungry',
+          pos: 'Sıfat',
+          level: 'A1',
+          meaning: 'Aç',
+          example: 'I am hungry after school.',
+          scene: 'Boş tabağın yanında çatal ve bıçakla sıcak yemek bekleyen biri.',
+          svg: `<svg viewBox="0 0 120 120" class="w-full h-full"><rect width="120" height="120" fill="#1e293b"/><circle cx="60" cy="62" r="30" fill="#f8fafc"/><circle cx="60" cy="62" r="21" fill="#e2e8f0"/><rect x="20" y="34" width="6" height="54" rx="3" fill="#94a3b8"/><rect x="94" y="34" width="6" height="54" rx="3" fill="#94a3b8"/></svg>`
+        },
+        {
+          id: 'heavy',
+          day: 2,
+          word: 'Heavy',
+          pos: 'Sıfat',
+          level: 'A2',
+          meaning: 'Ağır',
+          example: 'This suitcase is too heavy.',
+          scene: 'Yerinden zor kalkan koyu renkli büyük bir dambıl/ağırlık.',
+          svg: `<svg viewBox="0 0 120 120" class="w-full h-full"><rect width="120" height="120" fill="#0f172a"/><rect x="34" y="54" width="52" height="12" rx="4" fill="#94a3b8"/><rect x="20" y="38" width="16" height="44" rx="5" fill="#475569"/><rect x="84" y="38" width="16" height="44" rx="5" fill="#475569"/></svg>`
+        },
+        // GÜN 3
+        {
+          id: 'brave',
+          day: 3,
+          word: 'Brave',
+          pos: 'Sıfat',
+          level: 'A2',
+          meaning: 'Cesur',
+          example: 'The firefighter is brave.',
+          scene: 'Parlak altın kalkanını öne uzatan korkusuz bir kahraman.',
+          svg: `<svg viewBox="0 0 120 120" class="w-full h-full"><rect width="120" height="120" fill="#172554"/><path d="M60 22 L92 34 L86 72 L60 98 L34 72 L28 34 Z" fill="#f59e0b"/><path d="M60 32 L82 41 L78 68 L60 86 L42 68 L38 41 Z" fill="#fbbf24"/></svg>`
+        },
+        {
+          id: 'bright',
+          day: 3,
+          word: 'Bright',
+          pos: 'Sıfat',
+          level: 'A2',
+          meaning: 'Parlak, aydınlık',
+          example: 'The room is very bright.',
+          scene: 'Odanın ortasında ışık saçan sarı bir ampul.',
+          svg: `<svg viewBox="0 0 120 120" class="w-full h-full"><rect width="120" height="120" fill="#0f172a"/><circle cx="60" cy="52" r="26" fill="#fde047"/><rect x="50" y="76" width="20" height="18" rx="4" fill="#94a3b8"/><line x1="60" y1="12" x2="60" y2="20" stroke="#fde047" stroke-width="4" stroke-linecap="round"/><line x1="20" y1="52" x2="28" y2="52" stroke="#fde047" stroke-width="4" stroke-linecap="round"/><line x1="92" y1="52" x2="100" y2="52" stroke="#fde047" stroke-width="4" stroke-linecap="round"/></svg>`
+        },
+        {
+          id: 'mirror',
+          day: 3,
+          word: 'Mirror',
+          pos: 'İsim',
+          level: 'A2',
+          meaning: 'Ayna',
+          example: 'The mirror is on the wall.',
+          scene: 'Çerçeveli parlak bir aynada yansıyan ışık çizgileri.',
+          svg: `<svg viewBox="0 0 120 120" class="w-full h-full"><rect width="120" height="120" fill="#1e1b4b"/><ellipse cx="60" cy="60" rx="28" ry="38" fill="#cbd5e1"/><ellipse cx="60" cy="60" rx="22" ry="32" fill="#7dd3fc"/><line x1="48" y1="44" x2="68" y2="36" stroke="#ffffff" stroke-width="4" stroke-linecap="round" opacity="0.8"/></svg>`
+        },
+        {
+          id: 'tired',
+          day: 3,
+          word: 'Tired',
+          pos: 'Sıfat',
+          level: 'A1',
+          meaning: 'Yorgun',
+          example: 'We are tired tonight.',
+          scene: 'Karanlıkta parlayan hilal ve yanında uyku işareti.',
+          svg: `<svg viewBox="0 0 120 120" class="w-full h-full"><rect width="120" height="120" fill="#0f172a"/><path d="M68 26 A34 34 0 1 0 94 74 A26 26 0 1 1 68 26Z" fill="#fde047"/><text x="72" y="42" fill="#a5b4fc" font-size="16" font-weight="bold">Zzz</text></svg>`
+        },
+        // GÜN 4
+        {
+          id: 'wallet',
+          day: 4,
+          word: 'Wallet',
+          pos: 'İsim',
+          level: 'A2',
+          meaning: 'Cüzdan',
+          example: 'My wallet is in my pocket.',
+          scene: 'İçinde kartlar bulunan kahverengi deri bir cüzdan.',
+          svg: `<svg viewBox="0 0 120 120" class="w-full h-full"><rect width="120" height="120" fill="#1e293b"/><rect x="22" y="38" width="76" height="48" rx="10" fill="#92400e"/><rect x="66" y="54" width="32" height="16" rx="5" fill="#b45309"/><circle cx="76" cy="62" r="3.5" fill="#fde047"/></svg>`
+        },
+        {
+          id: 'clean',
+          day: 4,
+          word: 'Clean',
+          pos: 'Sıfat',
+          level: 'A1',
+          meaning: 'Temiz',
+          example: 'The kitchen is clean now.',
+          scene: 'Pırıl pırıl parlayan mavi yıldız ve temizlik köpükleri.',
+          svg: `<svg viewBox="0 0 120 120" class="w-full h-full"><rect width="120" height="120" fill="#082f49"/><circle cx="46" cy="68" r="18" fill="#38bdf8" opacity="0.6"/><circle cx="74" cy="48" r="12" fill="#bae6fd" opacity="0.8"/><path d="M60 22 L64 36 L78 40 L64 44 L60 58 L56 44 L42 40 L56 36 Z" fill="#f8fafc"/></svg>`
+        },
+        {
+          id: 'cheap',
+          day: 4,
+          word: 'Cheap',
+          pos: 'Sıfat',
+          level: 'A2',
+          meaning: 'Ucuz',
+          example: 'These tickets are cheap.',
+          scene: 'Üzerinde indirim simgesi olan yeşil bir fiyat etiketi.',
+          svg: `<svg viewBox="0 0 120 120" class="w-full h-full"><rect width="120" height="120" fill="#064e3b"/><polygon points="30,30 70,30 94,60 70,90 30,90" fill="#10b981"/><circle cx="48" cy="60" r="6" fill="#064e3b"/><text x="60" y="66" fill="#ecfdf5" font-size="18" font-weight="bold">%</text></svg>`
+        },
+        {
+          id: 'ready',
+          day: 4,
+          word: 'Ready',
+          pos: 'Sıfat',
+          level: 'A1',
+          meaning: 'Hazır',
+          example: 'Are you ready for the trip?',
+          scene: 'Yeşil daire içinde net bir onay işareti.',
+          svg: `<svg viewBox="0 0 120 120" class="w-full h-full"><rect width="120" height="120" fill="#0f172a"/><circle cx="60" cy="60" r="34" fill="#22c55e"/><path d="M44 60 L56 72 L78 48" fill="none" stroke="#ffffff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+        },
+        // GÜN 5
+        {
+          id: 'window',
+          day: 5,
+          word: 'Window',
+          pos: 'İsim',
+          level: 'A1',
+          meaning: 'Pencere',
+          example: 'The window is open.',
+          scene: 'Mavi gökyüzüne açılan dört bölmeli bir pencere.',
+          svg: `<svg viewBox="0 0 120 120" class="w-full h-full"><rect width="120" height="120" fill="#1e293b"/><rect x="26" y="26" width="68" height="68" rx="6" fill="#38bdf8" stroke="#f8fafc" stroke-width="6"/><line x1="60" y1="26" x2="60" y2="94" stroke="#f8fafc" stroke-width="5"/><line x1="26" y1="60" x2="94" y2="60" stroke="#f8fafc" stroke-width="5"/></svg>`
+        },
+        {
+          id: 'sharp',
+          day: 5,
+          word: 'Sharp',
+          pos: 'Sıfat',
+          level: 'B1',
+          meaning: 'Keskin',
+          example: 'That knife is very sharp.',
+          scene: 'Ucu sivri, parlak üçgen bir şekil.',
+          svg: `<svg viewBox="0 0 120 120" class="w-full h-full"><rect width="120" height="120" fill="#0f172a"/><polygon points="60,18 92,94 28,94" fill="#e2e8f0"/><polygon points="60,18 60,94 92,94" fill="#94a3b8"/></svg>`
+        },
+        {
+          id: 'polite',
+          day: 5,
+          word: 'Polite',
+          pos: 'Sıfat',
+          level: 'A2',
+          meaning: 'Kibar, nazik',
+          example: 'The waiter is always polite.',
+          scene: 'Gülümseyen sıcak bir yüz ve küçük bir kalp.',
+          svg: `<svg viewBox="0 0 120 120" class="w-full h-full"><rect width="120" height="120" fill="#1e1b4b"/><circle cx="60" cy="60" r="32" fill="#f472b6"/><circle cx="48" cy="54" r="4" fill="#1e1b4b"/><circle cx="72" cy="54" r="4" fill="#1e1b4b"/><path d="M46 68 Q60 80 74 68" fill="none" stroke="#1e1b4b" stroke-width="4" stroke-linecap="round"/></svg>`
+        },
+        {
+          id: 'crowded',
+          day: 5,
+          word: 'Crowded',
+          pos: 'Sıfat',
+          level: 'B1',
+          meaning: 'Kalabalık',
+          example: 'The bus is crowded in the morning.',
+          scene: 'Yan yana duran çok sayıda insan silueti.',
+          svg: `<svg viewBox="0 0 120 120" class="w-full h-full"><rect width="120" height="120" fill="#1e293b"/><circle cx="34" cy="48" r="10" fill="#a78bfa"/><circle cx="60" cy="44" r="11" fill="#38bdf8"/><circle cx="86" cy="48" r="10" fill="#f472b6"/><rect x="20" y="62" width="28" height="32" rx="10" fill="#7c3aed"/><rect x="46" y="58" width="28" height="36" rx="10" fill="#0284c7"/><rect x="72" y="62" width="28" height="32" rx="10" fill="#db2777"/></svg>`
         }
       ];
+
+      function getTodayDateStr() {
+        const now = new Date();
+        const yy = now.getFullYear();
+        const mm = String(now.getMonth() + 1).padStart(2, '0');
+        const dd = String(now.getDate()).padStart(2, '0');
+        return `${yy}-${mm}-${dd}`;
+      }
 
       function addDays(dateStr, days) {
         const [y, m, d] = dateStr.split('-').map(Number);
@@ -356,42 +554,56 @@
         return { again: 0, hard, good, easy };
       }
 
-      function createDefaultState() {
+      function createDefaultProgressMap() {
+        const today = getTodayDateStr();
         const progress = {};
         DECK.forEach((card) => {
           progress[card.id] = {
-            dueDate: DEFAULT_DATE,
+            dueDate: today,
             intervalDays: 0,
             reps: 0,
             lastRating: null,
             mastered: false
           };
         });
+        return progress;
+      }
+
+      function createDefaultState() {
         return {
-          selectedDate: DEFAULT_DATE,
-          currentIndex: 0,
-          progress
+          startTimestamp: Date.now() - DAY_MS,
+          currentIndex: 4,
+          progress: createDefaultProgressMap()
         };
       }
 
       function loadState() {
         try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          if (!raw) return createDefaultState();
-          const parsed = JSON.parse(raw);
+          const rawV3 = localStorage.getItem(STORAGE_KEY);
+          const rawV2 = localStorage.getItem(OLD_STORAGE_KEY);
           const fallback = createDefaultState();
-          if (!parsed || typeof parsed !== 'object') return fallback;
-          const mergedProgress = { ...fallback.progress, ...(parsed.progress || {}) };
-          return {
-            selectedDate: parsed.selectedDate || DEFAULT_DATE,
-            currentIndex:
-              typeof parsed.currentIndex === 'number' &&
-              parsed.currentIndex >= 0 &&
-              parsed.currentIndex < DECK.length
-                ? parsed.currentIndex
-                : 0,
-            progress: mergedProgress
-          };
+
+          if (rawV3) {
+            const parsed = JSON.parse(rawV3);
+            if (!parsed || typeof parsed !== 'object') return fallback;
+            return {
+              startTimestamp: typeof parsed.startTimestamp === 'number' ? parsed.startTimestamp : Date.now(),
+              currentIndex: typeof parsed.currentIndex === 'number' ? parsed.currentIndex : 0,
+              progress: { ...fallback.progress, ...(parsed.progress || {}) }
+            };
+          }
+
+          // Eski v2 ilerlemesini kaybetmeden v3'e taşı
+          if (rawV2) {
+            const parsedOld = JSON.parse(rawV2);
+            return {
+              startTimestamp: Date.now(),
+              currentIndex: typeof parsedOld?.currentIndex === 'number' ? parsedOld.currentIndex : 0,
+              progress: { ...fallback.progress, ...(parsedOld?.progress || {}) }
+            };
+          }
+
+          return fallback;
         } catch (err) {
           return createDefaultState();
         }
@@ -400,9 +612,24 @@
       function saveState() {
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        } catch (err) {
-          // Depolama erişimi kısıtlıysa sessizce devam et
-        }
+        } catch (err) {}
+      }
+
+      function getUnlockedCount() {
+        const elapsedMs = Math.max(0, Date.now() - (state.startTimestamp || Date.now()));
+        const daysPassed = Math.floor(elapsedMs / DAY_MS);
+        return Math.min(DECK.length, (daysPassed + 1) * NEW_CARDS_PER_DAY);
+      }
+
+      function getUnlockedCards() {
+        return DECK.slice(0, getUnlockedCount());
+      }
+
+      function formatCountdown(ms) {
+        const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+        const hours = Math.floor(totalSeconds / 3600);
+        const minutes = Math.floor((totalSeconds % 3600) / 60);
+        return `${hours}s ${String(minutes).padStart(2, '0')}dk`;
       }
 
       let state = loadState();
@@ -410,13 +637,16 @@
       let toastTimer = null;
 
       // DOM elemanları
-      const studyDateInput = document.getElementById('studyDate');
+      const todayDateDisplay = document.getElementById('todayDateDisplay');
+      const nextUnlockCountdown = document.getElementById('nextUnlockCountdown');
       const dueCountBadge = document.getElementById('dueCountBadge');
+      const unlockedInfoBadge = document.getElementById('unlockedInfoBadge');
       const queueChips = document.getElementById('queueChips');
       const cardPositionText = document.getElementById('cardPositionText');
       const cardDueInfoText = document.getElementById('cardDueInfoText');
       const flashcard3d = document.getElementById('flashcard3d');
       const frontPosBadge = document.getElementById('frontPosBadge');
+      const frontDayBadge = document.getElementById('frontDayBadge');
       const frontLevelBadge = document.getElementById('frontLevelBadge');
       const frontWord = document.getElementById('frontWord');
       const frontScheduleNote = document.getElementById('frontScheduleNote');
@@ -559,132 +789,53 @@
         const rawTokens = sentence.trim().split(/\s+/).filter(Boolean);
         const lowerTokens = rawTokens.map((t) => t.toLowerCase().replace(/^[^a-z']+|[^a-z']+$/gi, ''));
         const targetLower = card.word.toLowerCase();
-        const contractions = {
-          "i'm": 'I am',
-          "he's": 'he is',
-          "she's": 'she is',
-          "it's": 'it is',
-          "we're": 'we are',
-          "you're": 'you are',
-          "they're": 'they are',
-          "isn't": 'is not',
-          "aren't": 'are not'
-        };
         const beVerbs = new Set(['am', 'is', 'are', 'was', 'were', "i'm", "he's", "she's", "it's", "we're", "you're", "they're", "isn't", "aren't"]);
-        const determiners = new Set(['a', 'an', 'the', 'this', 'that', 'my', 'your', 'his', 'her', 'its', 'our', 'their']);
-        const possessives = new Set(['mine', 'yours', 'hers', 'ours', 'theirs']);
 
         const wrongParts = [];
         const issues = [];
-        const seen = new Set();
-
-        const renderedTokens = rawTokens.map((tok, idx) => {
-          const clean = lowerTokens[idx];
-          const expanded = contractions[clean] ? ` (${contractions[clean]})` : '';
-          let status = 'ok';
-
-          if (seen.has(clean) && (clean === targetLower || beVerbs.has(clean))) {
-            status = 'wrong';
-            wrongParts.push(tok);
-            issues.push(`"${tok}" tekrarlanmış.`);
-          } else if (possessives.has(clean) && idx < rawTokens.length - 1 && !beVerbs.has(lowerTokens[idx + 1])) {
-            status = 'amber';
-            wrongParts.push(tok);
-            issues.push(`"${tok}" iyelik zamirinin yeri doğal değil.`);
-          } else if (clean === 'a' && lowerTokens[idx + 1] && /^[aeiou]/.test(lowerTokens[idx + 1])) {
-            status = 'wrong';
-            wrongParts.push(tok);
-            issues.push('Sesli harfle başlayan kelimeden önce "an" kullanılmalı.');
-          } else if (clean === 'an' && lowerTokens[idx + 1] && /^[^aeiou]/.test(lowerTokens[idx + 1])) {
-            status = 'wrong';
-            wrongParts.push(tok);
-            issues.push('Sessiz harfle başlayan kelimeden önce "a" kullanılmalı.');
-          } else if (beVerbs.has(clean) && idx === rawTokens.length - 1 && rawTokens.length > 1) {
-            status = 'amber';
-            wrongParts.push(tok);
-            issues.push(`"${tok}" yardımcı fiilinin cümle sonundaki yeri yanlış.`);
-          } else if (determiners.has(clean) && idx > 0 && beVerbs.has(lowerTokens[idx - 1]) && idx === rawTokens.length - 1) {
-            status = 'amber';
-            wrongParts.push(tok);
-            issues.push(`"${tok}" belirteci tek başına sonda kalmış.`);
-          }
-
-          seen.add(clean);
-          const cls =
-            status === 'wrong'
-              ? 'bg-rose-500/20 text-rose-200 underline decoration-rose-400 decoration-2 font-semibold'
-              : status === 'amber'
-              ? 'bg-amber-500/20 text-amber-200 underline decoration-amber-400 decoration-2 font-semibold'
-              : 'text-slate-100';
-          return `<span class="rounded px-1 py-0.5 ${cls}">${escapeHtml(tok)}${expanded ? `<span class="text-xs text-indigo-300">${escapeHtml(expanded)}</span>` : ''}</span>`;
-        });
-
         const hasTarget = lowerTokens.includes(targetLower);
         if (!hasTarget) {
-          issues.unshift(`Hedef kelime "${card.word}" cümlede geçmiyor.`);
+          issues.push(`Hedef kelime "${card.word}" cümlede geçmiyor.`);
+        }
+        const hasBe = lowerTokens.some((t) => beVerbs.has(t));
+        if (!hasBe && rawTokens.length > 0) {
+          issues.push('Bu haftanın yapısına göre cümlede am / is / are kullanmayı dene.');
         }
 
-        const deduped = [];
-        const usedWords = new Set();
-        const trailingPossessives = [];
-        for (const tok of rawTokens) {
-          const clean = tok.toLowerCase().replace(/^[^a-z']+|[^a-z']+$/gi, '');
-          if (!clean) continue;
-          if (possessives.has(clean)) {
-            trailingPossessives.push(clean);
-            continue;
-          }
-          if (usedWords.has(clean) && (clean === targetLower || beVerbs.has(clean))) continue;
-          usedWords.add(clean);
-          deduped.push(clean);
-        }
-
-        const det = deduped.filter((w) => determiners.has(w));
-        const be = deduped.filter((w) => beVerbs.has(w));
-        const rest = deduped.filter((w) => !determiners.has(w) && !beVerbs.has(w));
-        let suggestion = [...det, ...rest.slice(0, 1), ...(be.length ? be.slice(0, 1) : ['is']), ...rest.slice(1)].join(' ');
-        if (trailingPossessives.length) {
-          suggestion += `, and it is ${trailingPossessives[0]}`;
-        }
-        suggestion = suggestion ? suggestion.charAt(0).toUpperCase() + suggestion.slice(1) + '.' : card.example;
-
-        const isCorrect = hasTarget && wrongParts.length === 0 && issues.length === 0;
+        const isCorrect = hasTarget && issues.length === 0;
         return {
           is_correct: isCorrect,
-          renderedTokensHtml: renderedTokens.join(' '),
           wrong_parts: wrongParts,
-          corrected_sentence: isCorrect ? sentence : suggestion,
+          corrected_sentence: isCorrect ? sentence : card.example,
           explanation_tr: isCorrect
-            ? 'Yerel Amerikan İngilizcesi kontrolüne göre cümle yapısı uygun görünüyor.'
-            : `${issues.join(' ')} (Yerel kontrol modu)`
+            ? 'Hedef kelime ve cümle yapısı uygun görünüyor. (Yerel kontrol)'
+            : `${issues.join(' ')} (Yerel kontrol)`
         };
       }
 
-      function renderSentenceFeedback(userSentence, verdict, isLocalFallback = false) {
+      function renderSentenceFeedback(userSentence, verdict) {
         sentenceFeedback.classList.remove('hidden');
 
         if (verdict.is_correct) {
           sentenceFeedback.innerHTML = `
-            <div class="space-y-2">
-              <div class="rounded-2xl border border-emerald-400/40 bg-emerald-500/15 p-3.5 text-emerald-100 space-y-1.5">
-                <div class="flex items-center gap-2 font-semibold text-emerald-200">
-                  <span>✓</span>
-                  <span>Harika! Cümlen doğru.</span>
-                </div>
-                <p class="text-sm text-emerald-100/95">${escapeHtml(verdict.explanation_tr || 'Hedef kelime ve dilbilgisi kuralları uygun.')}</p>
-                <p class="text-sm font-medium text-white">Doğru kullanım: ${escapeHtml(verdict.corrected_sentence || userSentence)}</p>
+            <div class="rounded-2xl border border-emerald-400/40 bg-emerald-500/15 p-3.5 text-emerald-100 space-y-1.5">
+              <div class="flex items-center gap-2 font-semibold text-emerald-200">
+                <span>✓</span>
+                <span>Harika! Cümlen doğru.</span>
               </div>
+              <p class="text-sm text-emerald-100/95">${escapeHtml(verdict.explanation_tr || 'Hedef kelime ve dilbilgisi kuralları uygun.')}</p>
+              <p class="text-sm font-medium text-white">Doğru kullanım: ${escapeHtml(verdict.corrected_sentence || userSentence)}</p>
             </div>
           `;
           return;
         }
 
-        const markedSentence = verdict.renderedTokensHtml || highlightWrongParts(userSentence, verdict.wrong_parts);
+        const markedSentence = highlightWrongParts(userSentence, verdict.wrong_parts);
         sentenceFeedback.innerHTML = `
           <div class="space-y-2.5">
             <div class="rounded-2xl border border-rose-500/40 bg-slate-950/90 p-3.5 text-slate-100">
               <div class="text-xs font-semibold uppercase tracking-wide text-rose-300">Yazdığın Cümle</div>
-              <p class="mt-1 text-sm leading-relaxed flex flex-wrap gap-1">${markedSentence}</p>
+              <p class="mt-1 text-sm leading-relaxed">${markedSentence}</p>
             </div>
             <div class="rounded-2xl border border-emerald-400/40 bg-emerald-500/15 p-3.5 text-emerald-100 space-y-1.5">
               <div class="text-xs font-semibold uppercase tracking-wide text-emerald-300">✓ Doğrusu bu (Bunu mu demek istedin?)</div>
@@ -696,7 +847,8 @@
       }
 
       async function evaluateUserSentence() {
-        const card = DECK[state.currentIndex] || DECK[0];
+        const unlocked = getUnlockedCards();
+        const card = unlocked[state.currentIndex] || unlocked[0];
         const userSentence = (userSentenceInput.value || '').trim();
 
         sentenceFeedback.classList.remove('hidden');
@@ -707,8 +859,7 @@
         }
 
         if (!getGeminiApiKey()) {
-          const localVerdict = runLocalGrammarFallback(card, userSentence);
-          renderSentenceFeedback(userSentence, localVerdict, true);
+          renderSentenceFeedback(userSentence, runLocalGrammarFallback(card, userSentence));
           return;
         }
 
@@ -718,33 +869,50 @@
 
         try {
           const verdict = await checkSentenceWithGemini(card.word, card.meaning, userSentence);
-          renderSentenceFeedback(userSentence, verdict, false);
+          renderSentenceFeedback(userSentence, verdict);
         } catch (err) {
-          const localVerdict = runLocalGrammarFallback(card, userSentence);
-          renderSentenceFeedback(userSentence, localVerdict, true);
-          showToast(`Gemini isteği tamamlanamadı (${err.message}); yerel kontrol gösterildi.`, 'info');
+          renderSentenceFeedback(userSentence, runLocalGrammarFallback(card, userSentence));
+          showToast(`Gemini isteği tamamlanamadı; yerel kontrol gösterildi.`, 'info');
         } finally {
           checkSentenceBtn.disabled = false;
         }
       }
 
-      function getDueCardsForDate(dateStr) {
-        return DECK.filter(
-          (card) => !state.progress[card.id].mastered && state.progress[card.id].dueDate <= dateStr
+      function updateCountdownText() {
+        const unlockedCount = getUnlockedCount();
+        if (unlockedCount >= DECK.length) {
+          nextUnlockCountdown.textContent = 'Bu 5 günlük paketin tüm 20 kelimesi açıldı ✓';
+          return;
+        }
+        const elapsedMs = Math.max(0, Date.now() - (state.startTimestamp || Date.now()));
+        const remainingMs = DAY_MS - (elapsedMs % DAY_MS);
+        nextUnlockCountdown.textContent = `Sonraki 4 yeni karta kalan süre: ${formatCountdown(remainingMs)}`;
+      }
+
+      function getDueCardsForToday(unlockedCards, todayStr) {
+        return unlockedCards.filter(
+          (card) => !state.progress[card.id].mastered && state.progress[card.id].dueDate <= todayStr
         );
       }
 
       function render() {
-        studyDateInput.value = state.selectedDate;
-        const dueCards = getDueCardsForDate(state.selectedDate);
+        const todayStr = getTodayDateStr();
+        const unlockedCards = getUnlockedCards();
+        if (state.currentIndex >= unlockedCards.length) state.currentIndex = 0;
+
+        todayDateDisplay.textContent = todayStr;
+        unlockedInfoBadge.textContent = `Açık: ${unlockedCards.length} / ${DECK.length}`;
+        updateCountdownText();
+
+        const dueCards = getDueCardsForToday(unlockedCards, todayStr);
         dueCountBadge.textContent = `${dueCards.length} kart tekrar bekliyor`;
 
-        // Kuyruk çipleri (Ustalaşmış / Puanlanmış / Bugün)
+        // Sadece açılmış kartları kuyrukta göster (ekranı boğmamak için)
         queueChips.innerHTML = '';
-        DECK.forEach((card, idx) => {
+        unlockedCards.forEach((card, idx) => {
           const prog = state.progress[card.id];
           const isMastered = !!prog.mastered;
-          const isDue = !isMastered && prog.dueDate <= state.selectedDate;
+          const isDue = !isMastered && prog.dueDate <= todayStr;
           const isCurrent = idx === state.currentIndex;
 
           const btn = document.createElement('button');
@@ -760,7 +928,7 @@
           }`;
           btn.innerHTML = `
             <span>${card.word}</span>
-            <span class="opacity-75">${isMastered ? '• ★ Ustalaştı' : isDue ? '• Bugün' : `• (${prog.dueDate})`}</span>
+            <span class="opacity-75">${isMastered ? '• ★' : isDue ? '• Bugün' : `• (${prog.dueDate})`}</span>
           `;
           btn.addEventListener('click', () => {
             state.currentIndex = idx;
@@ -772,13 +940,13 @@
           queueChips.appendChild(btn);
         });
 
-        const card = DECK[state.currentIndex] || DECK[0];
+        const card = unlockedCards[state.currentIndex] || unlockedCards[0];
         const prog = state.progress[card.id];
         const isMastered = !!prog.mastered;
-        const isDue = !isMastered && prog.dueDate <= state.selectedDate;
+        const isDue = !isMastered && prog.dueDate <= todayStr;
         const intervals = computeIntervals(prog);
 
-        cardPositionText.textContent = `Kart ${state.currentIndex + 1} / ${DECK.length}`;
+        cardPositionText.textContent = `Kart ${state.currentIndex + 1} / ${unlockedCards.length}`;
         cardDueInfoText.textContent = isMastered
           ? '★ Ustalaştın — tekrar kuyruğundan ayrıldı'
           : isDue
@@ -786,6 +954,7 @@
           : `Puanlandı • Sonraki: ${prog.dueDate}`;
 
         frontPosBadge.textContent = card.pos;
+        frontDayBadge.textContent = `Gün ${card.day}`;
         frontLevelBadge.textContent = card.level;
         frontWord.textContent = card.word;
         frontScheduleNote.textContent = isMastered
@@ -799,7 +968,6 @@
         backMeaning.textContent = card.meaning;
         backExample.textContent = card.example;
         backScene.textContent = card.scene;
-
         sentenceTargetWord.textContent = card.word;
 
         masterBtn.textContent = isMastered ? '↺ Tekrara Geri Al' : '★ Ustalaştım (Ayır)';
@@ -810,17 +978,11 @@
         goodIntervalLabel.textContent = `+${intervals.good} gün`;
         easyIntervalLabel.textContent = `+${intervals.easy} gün`;
 
-        // Puanlama butonları sadece vadesi gelen (ustalaşılmamış) kartta bir kez seçilebilir
         ratingButtons.forEach((b) => {
           b.disabled = !isDue;
           b.classList.toggle('opacity-40', !isDue);
           b.classList.toggle('cursor-not-allowed', !isDue);
         });
-
-        // Gezinme ve çevirme her zaman açık
-        prevCardBtn.disabled = false;
-        nextCardBtn.disabled = false;
-        flipBtn.disabled = false;
 
         flashcard3d.classList.toggle('is-flipped', isFlipped);
       }
@@ -831,25 +993,27 @@
       }
 
       function handleRating(rating) {
-        const card = DECK[state.currentIndex];
+        const todayStr = getTodayDateStr();
+        const unlockedCards = getUnlockedCards();
+        const card = unlockedCards[state.currentIndex];
         const prog = state.progress[card.id];
-        if (prog.dueDate > state.selectedDate) return;
+        if (prog.dueDate > todayStr) return;
 
         const intervals = computeIntervals(prog);
         const days = intervals[rating] ?? 0;
 
         prog.intervalDays = days;
-        prog.dueDate = addDays(state.selectedDate, days);
+        prog.dueDate = addDays(todayStr, days);
         prog.reps = rating === 'again' ? prog.reps : prog.reps + 1;
         prog.lastRating = rating;
 
         isFlipped = false;
         clearSentenceBox();
 
-        const dueCards = getDueCardsForDate(state.selectedDate);
+        const dueCards = getDueCardsForToday(unlockedCards, todayStr);
         if (dueCards.length > 0) {
           const nextDue = dueCards.find((c) => c.id !== card.id) || dueCards[0];
-          state.currentIndex = DECK.findIndex((c) => c.id === nextDue.id);
+          state.currentIndex = unlockedCards.findIndex((c) => c.id === nextDue.id);
         }
 
         saveState();
@@ -875,7 +1039,8 @@
       flipBtn.addEventListener('click', flipCard);
 
       prevCardBtn.addEventListener('click', () => {
-        state.currentIndex = (state.currentIndex - 1 + DECK.length) % DECK.length;
+        const len = getUnlockedCards().length;
+        state.currentIndex = (state.currentIndex - 1 + len) % len;
         isFlipped = false;
         clearSentenceBox();
         saveState();
@@ -883,7 +1048,8 @@
       });
 
       nextCardBtn.addEventListener('click', () => {
-        state.currentIndex = (state.currentIndex + 1) % DECK.length;
+        const len = getUnlockedCards().length;
+        state.currentIndex = (state.currentIndex + 1) % len;
         isFlipped = false;
         clearSentenceBox();
         saveState();
@@ -898,7 +1064,8 @@
       });
 
       masterBtn.addEventListener('click', () => {
-        const card = DECK[state.currentIndex];
+        const unlockedCards = getUnlockedCards();
+        const card = unlockedCards[state.currentIndex];
         const prog = state.progress[card.id];
         prog.mastered = !prog.mastered;
         clearSentenceBox();
@@ -917,27 +1084,17 @@
         if (e.key === 'Enter') evaluateUserSentence();
       });
 
-      studyDateInput.addEventListener('change', (e) => {
-        if (e.target.value) {
-          state.selectedDate = e.target.value;
-          isFlipped = false;
-          clearSentenceBox();
-          saveState();
-          render();
-          showToast(`Tarih ${state.selectedDate} olarak güncellendi.`, 'info');
-        }
-      });
-
       document.getElementById('resetProgressBtn').addEventListener('click', () => {
         state = createDefaultState();
         isFlipped = false;
         clearSentenceBox();
         saveState();
         render();
-        showToast('Tüm SRS ilerlemesi sıfırlandı.', 'info');
+        showToast('Tüm SRS ilerlemesi ve 24 saatlik sayaç sıfırlandı.', 'info');
       });
 
       render();
+      setInterval(updateCountdownText, 60000);
     })();
   </script>
 </body>
